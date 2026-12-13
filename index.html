@@ -170,6 +170,7 @@ header{flex-wrap:wrap}
 .emv{margin-left:auto}
 .ewin{flex:1 1 100%;flex-wrap:wrap}
 .ewin input[type=time]{width:132px}
+.d3{font-size:13px;color:var(--accent);font-weight:600;margin-top:3px}
 .tot{padding:14px 16px}
 .tot-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .tot-h strong{font-size:17px;font-weight:600}
@@ -196,6 +197,7 @@ header{flex-wrap:wrap}
       <div class="dtxt">
         <div class="d1 serif" id="dTitle"></div>
         <div class="d2" id="dSub"></div>
+        <div class="d3" id="dTime"></div>
       </div>
       <div class="clock">
         <div class="ct"><span id="ck">--:--:--</span><small id="ckap"></small></div>
@@ -229,6 +231,7 @@ header{flex-wrap:wrap}
     </section>
     <section class="card tot">
       <div class="tot-h"><strong class="serif">Time spent</strong><span class="small">timers only</span></div>
+      <div class="trow"><span id="tdLbl">Today</span><b id="td">0h 0m</b></div>
       <div class="trow"><span>Last 7 days</span><b id="t7">0h 0m</b></div>
       <div class="trow"><span>Last 30 days</span><b id="t30">0h 0m</b></div>
       <div class="trow"><span>Last 365 days</span><b id="t365">0h 0m</b></div>
@@ -432,7 +435,18 @@ function spentTotal(n){
   return ms;
 }
 function fmtHM(ms){const m=Math.floor(ms/60000);return Math.floor(m/60)+'h '+(m%60)+'m'}
-function paintTotals(){setText($('t7'),fmtHM(spentTotal(7)));setText($('t30'),fmtHM(spentTotal(30)));setText($('t365'),fmtHM(spentTotal(365)))}
+function spentDay(k){
+  const day=state.days[k];if(!day)return 0;
+  let ms=0;for(const id in day){const rec=day[id];if(rec&&rec.t)ms+=spentMs(itemById(id),rec)}
+  return ms;
+}
+function paintTotals(){
+  const dm=spentDay(cur);
+  setText($('tdLbl'),cur===todayKey?'Today':parse(cur).toLocaleDateString(undefined,{day:'numeric',month:'short'}));
+  setText($('td'),fmtHM(dm));
+  setText($('dTime'),'⏱ '+fmtHM(dm)+' on timers');
+  setText($('t7'),fmtHM(spentTotal(7)));setText($('t30'),fmtHM(spentTotal(30)));setText($('t365'),fmtHM(spentTotal(365)));
+}
 function doneCount(k){const d=state.days[k];return d?state.items.filter(i=>d[i.id]&&d[i.id].s==='done').length:0}
 function pctFor(k){return state.items.length?doneCount(k)/state.items.length:0}
 function hasEntry(k){const d=state.days[k];return !!d&&state.items.some(i=>d[i.id]&&d[i.id].s)}
