@@ -170,6 +170,12 @@ header{flex-wrap:wrap}
 .emv{margin-left:auto}
 .ewin{flex:1 1 100%;flex-wrap:wrap}
 .ewin input[type=time]{width:132px}
+.tot{padding:14px 16px}
+.tot-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.tot-h strong{font-size:17px;font-weight:600}
+.trow{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.trow b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.trow span{color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -221,6 +227,12 @@ header{flex-wrap:wrap}
       <div class="stat"><b id="stAvg">–</b><span>month average</span></div>
       <div class="stat"><b id="stPerfect">0</b><span>perfect days</span></div>
     </section>
+    <section class="card tot">
+      <div class="tot-h"><strong class="serif">Time spent</strong><span class="small">timers only</span></div>
+      <div class="trow"><span>Last 7 days</span><b id="t7">0h 0m</b></div>
+      <div class="trow"><span>Last 30 days</span><b id="t30">0h 0m</b></div>
+      <div class="trow"><span>Last 365 days</span><b id="t365">0h 0m</b></div>
+    </section>
     <div class="note">Streak counts days with 70%+ items done. Tap a date to view it. Past and future days are read-only for timer and time-window items.</div>
   </div>
 </div>
@@ -250,23 +262,28 @@ header{flex-wrap:wrap}
     <select id="alertMode" aria-label="Alert mode"><option value="both">🔔 Sound + vibration</option><option value="vibrate">📳 Vibration only</option><option value="mute">🔕 Mute</option></select>
     <button class="btn sm" id="alertTest">Test</button>
     <button class="btn sm" id="notifBtn">Enable notifications</button>
+    <button class="btn sm" id="exactBtn" hidden>Allow exact alarms</button>
   </div>
   <div class="small" id="alertMsg"></div>
-  <div class="small">A web app can only ring while it is open. For a guaranteed alarm at 5:00 AM or 9:50 PM, also set a phone alarm below.</div>
+  <div class="small" id="alertNote">A web app can only ring while it is open. For a guaranteed alarm at 5:00 AM or 9:50 PM, also set a phone alarm below.</div>
 
+  <div id="phoneBox">
   <h3>Phone alarms (most reliable)</h3>
   <div class="small">Opens your phone's Clock app with the time filled in. Switch on daily repeat there. If nothing opens, set it in the Clock app by hand.</div>
   <div id="phoneAlarms"></div>
+  </div>
 
   <h3>Clock</h3>
   <div class="small" id="tzNote"></div>
 
+  <div id="calBox">
   <h3>Calendar reminder</h3>
   <div class="small">Adds a repeating daily reminder with your item list and a link back to this page.</div>
   <div class="row">
     <label class="small">Time&nbsp;<input type="time" id="remTime" value="21:00"></label>
     <button class="btn sm" id="gcal">Google Calendar</button>
     <button class="btn sm" id="ics">Download .ics</button>
+  </div>
   </div>
 
   <h3>Backup</h3>
@@ -351,7 +368,7 @@ async function fromTimeApi(){
   return Date.parse(trimFrac(j.dateTime)+'Z')-(t0+t1)/2;
 }
 async function fromHeader(){ // time from the server that hosts this page (works on GitHub Pages)
-  if(!/^https?:/.test(location.protocol))throw new Error('not http');
+  if(isNative||!/^https?:/.test(location.protocol))throw new Error('not http');
   const t0=Date.now();
   const r=await fetch(location.pathname+'?t='+t0,{method:'HEAD',cache:'no-store'});
   const t1=Date.now();const d=r.headers.get('date');if(!d)throw new Error('no date');
@@ -398,6 +415,24 @@ function remMs(it,rec){
   if(!t.run)return Math.min(dur,t.rem);
   return Math.max(0,Math.min(dur,t.rem-Math.max(0,now()-t.last)));
 }
+function spentMs(it,rec){
+  const t=rec&&rec.t;if(!t)return 0;
+  const dur=t.dur||(it?it.rule.min*60000:0);if(!dur)return 0;
+  const rem=t.run?Math.max(0,Math.min(dur,t.rem-Math.max(0,now()-t.last))):Math.min(dur,t.rem);
+  return dur-rem;
+}
+function spentTotal(n){
+  const d=parse(todayKey);d.setDate(d.getDate()-(n-1));
+  const sk=keyOf(d);let ms=0;
+  for(const k in state.days){
+    if(k<sk||k>todayKey)continue;
+    const day=state.days[k];
+    for(const id in day){const rec=day[id];if(rec&&rec.t)ms+=spentMs(itemById(id),rec)}
+  }
+  return ms;
+}
+function fmtHM(ms){const m=Math.floor(ms/60000);return Math.floor(m/60)+'h '+(m%60)+'m'}
+function paintTotals(){setText($('t7'),fmtHM(spentTotal(7)));setText($('t30'),fmtHM(spentTotal(30)));setText($('t365'),fmtHM(spentTotal(365)))}
 function doneCount(k){const d=state.days[k];return d?state.items.filter(i=>d[i.id]&&d[i.id].s==='done').length:0}
 function pctFor(k){return state.items.length?doneCount(k)/state.items.length:0}
 function hasEntry(k){const d=state.days[k];return !!d&&state.items.some(i=>d[i.id]&&d[i.id].s)}
@@ -419,6 +454,60 @@ function tones(list){
 }
 const alertMode=()=>state.meta.alert||'both';
 const isAndroid=/Android/i.test(navigator.userAgent);
+/* native (APK) layer: real alarms through Android notifications, works with the app closed */
+const CAP=window.Capacitor;
+const isNative=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform()&&CAP.nativePromise);
+const nat=(plugin,method,opts)=>CAP.nativePromise(plugin,method,opts||{});
+const CH={both:'rt_both_v1',vibrate:'rt_vibrate_v1',mute:'rt_mute_v1'};
+async function nativeInit(){
+  if(!isNative)return;
+  try{
+    await nat('LocalNotifications','createChannel',{id:CH.both,name:'Alarms: sound + vibration',description:'Routine alarms and timers',importance:5,visibility:1,vibration:true,sound:'alarm.wav'});
+    await nat('LocalNotifications','createChannel',{id:CH.vibrate,name:'Alarms: vibration only',description:'Routine alarms and timers',importance:5,visibility:1,vibration:true,sound:'silent.wav'});
+    await nat('LocalNotifications','createChannel',{id:CH.mute,name:'Alarms: muted',description:'Routine alarms and timers',importance:2,visibility:1,vibration:false});
+    const p=await nat('LocalNotifications','checkPermissions');
+    if(p.display!=='granted')await nat('LocalNotifications','requestPermissions');
+  }catch(e){}
+  paintNotif();nativeSync();
+}
+let nsBusy=false,nsAgain=false,nsT=null;
+function nativeSyncSoon(){if(!isNative)return;clearTimeout(nsT);nsT=setTimeout(nativeSync,500)}
+async function nativeSync(){
+  if(!isNative)return;
+  if(nsBusy){nsAgain=true;return}
+  nsBusy=true;
+  try{
+    const pend=await nat('LocalNotifications','getPending');
+    const old=(pend.notifications||[]).map(n=>({id:n.id}));
+    if(old.length)await nat('LocalNotifications','cancel',{notifications:old});
+    const ch=CH[alertMode()]||CH.both;
+    const notes=[];
+    state.items.forEach((it,i)=>{
+      if(it.rule.kind==='window'&&it.rule.alarm!==false){
+        const [h,m]=it.rule.from.split(':').map(Number);
+        notes.push({id:1000+i,title:'⏰ '+it.name,body:'Window is open now ('+t12(it.rule.from)+' – '+t12(it.rule.to)+'). Tap to mark Yes.',channelId:ch,schedule:{on:{hour:h,minute:m,second:0},allowWhileIdle:true}});
+      }
+    });
+    const r=state.running;
+    if(r){
+      const it=itemById(r.id),rec=recOf(r.day,r.id),idx=state.items.findIndex(x=>x.id===r.id);
+      if(it&&rec&&rec.t&&rec.t.run){
+        notes.push({id:2000+idx,title:'✓ '+it.name+' finished',body:'Timer is up. Yes is marked.',channelId:ch,schedule:{at:new Date(Date.now()+Math.max(1000,remMs(it,rec))),allowWhileIdle:true}});
+      }
+    }
+    if(notes.length)await nat('LocalNotifications','schedule',{notifications:notes});
+  }catch(e){}
+  nsBusy=false;
+  if(nsAgain){nsAgain=false;nativeSync()}
+}
+async function nativeTest(){
+  try{await nat('LocalNotifications','schedule',{notifications:[{id:9999,title:'Test alert',body:'This is how your alerts will sound.',channelId:CH[alertMode()]||CH.both,schedule:{at:new Date(Date.now()+3000),allowWhileIdle:true}}]})}
+  catch(e){dmsg('Could not schedule the test.')}
+}
+async function paintExact(){
+  const b=$('exactBtn');if(!isNative){b.hidden=true;return}
+  try{const r=await nat('LocalNotifications','checkExactNotificationSetting');b.hidden=r.exact_alarm==='granted'}catch(e){b.hidden=true}
+}
 function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
 function chime(){ // short ping: timer finished, test button
   const m=alertMode();if(m==='mute')return;
@@ -443,6 +532,10 @@ async function notify(title,body,tag){
 }
 function paintNotif(){
   const b=$('notifBtn');
+  if(isNative){
+    nat('LocalNotifications','checkPermissions').then(p=>{const g=p.display==='granted';b.textContent=g?'Notifications on ✓':p.display==='denied'?'Notifications blocked':'Enable notifications';b.disabled=g||p.display==='denied'}).catch(()=>{});
+    paintExact();return;
+  }
   if(!('Notification' in window)){b.textContent='Notifications not supported';b.disabled=true;return}
   const p=Notification.permission;
   b.textContent=p==='granted'?'Notifications on ✓':p==='denied'?'Notifications blocked':'Enable notifications';
@@ -452,14 +545,13 @@ function dmsg(t){const e=$('alertMsg');e.textContent=t;clearTimeout(dmsg.t);dmsg
 
 /* window alarms: ring when a time window opens (only while the page is open) */
 let alarmItem=null;
-function fireAlarm(it){
+function fireAlarm(it,silent){
   alarmItem=it;
   const lbl=t12(it.rule.from)+' – '+t12(it.rule.to);
   setText($('atitle'),it.name);
   setText($('asub'),'The window is open now: '+lbl);
   $('alarm').hidden=false;
-  startRing();
-  notify('⏰ '+it.name,'Open now: '+lbl+'. Tap to open the tracker.','alarm-'+it.id);
+  if(!silent){startRing();notify('⏰ '+it.name,'Open now: '+lbl+'. Tap to open the tracker.','alarm-'+it.id)}
 }
 function markWindowDone(it){
   const rec=rcd(todayKey,it.id);
@@ -478,7 +570,7 @@ function checkAlarms(){
     if(f[fk])continue;
     Object.keys(f).forEach(k=>{if(k.indexOf(todayKey)!==0)delete f[k]});
     f[fk]=1;save();
-    fireAlarm(it);
+    fireAlarm(it,isNative);
   }
 }
 
@@ -515,7 +607,7 @@ function startTimer(it){
   }
   unlockAudio();
   const rec=rcd(cur,it.id);
-  const t=rec.t||(rec.t={rem:it.rule.min*60000,run:false,last:0});
+  const t=rec.t||(rec.t={rem:it.rule.min*60000,run:false,last:0,dur:it.rule.min*60000});
   t.run=true;t.last=now();
   state.running={day:cur,id:it.id};
   save();refreshAll();
@@ -531,7 +623,7 @@ function finishTimer(day,id){
   const fin=t.last+t.rem;
   t.rem=0;t.run=false;rec.s='done';rec.at=fin;
   state.running=null;save();
-  if(now()-fin<20000){chime();toast('✓ '+it.name+' complete');if(document.hidden)notify('✓ '+it.name+' complete','Timer finished','timer-'+it.id)}
+  if(now()-fin<20000){if(!isNative)chime();toast('✓ '+it.name+' complete');if(document.hidden&&!isNative)notify('✓ '+it.name+' complete','Timer finished','timer-'+it.id)}
   else toast('✓ '+it.name+' was completed while you were away');
   refreshAll();
 }
@@ -629,7 +721,7 @@ function paintItem(x){
     r.tm.classList.toggle('run',running);
     const ctl=isToday&&!done;
     r.start.hidden=!ctl;r.rst.hidden=!(ctl&&progressed&&!running);
-    r.pt.hidden=!(isAndroid&&running);
+    r.pt.hidden=!(isAndroid&&!isNative&&running);
   }
   r.y.checked=eff==='done';r.n.checked=eff==='not';
   r.y.disabled=!yesOn;r.n.disabled=!noOn;
@@ -663,13 +755,13 @@ $('pname').onclick=()=>{
   cur=r.day;view=parse(cur);view.setDate(1);renderDay();window.scrollTo({top:0,behavior:'smooth'});
 };
 
-function refreshAll(){paintItems();paintPill();updateStats()}
+function refreshAll(){paintItems();paintPill();updateStats();nativeSyncSoon()}
 
 /* ---------- stats & calendar ---------- */
 function updateStats(){
   const p=Math.round(pctFor(cur)*100);
   $('ring').style.setProperty('--p',p);setText($('ringTxt'),p+'%');
-  renderCal();renderSummary();checkBackup();
+  renderCal();renderSummary();paintTotals();checkBackup();
 }
 function startKey(){
   const entries=Object.keys(state.days).filter(hasEntry).sort();
@@ -732,6 +824,7 @@ function tick(){
   }
   runTimers();
   checkAlarms();
+  if(state.running&&Math.floor(Date.now()/1000)%5===0)paintTotals();
   paintItems();paintPill();
 }
 function loop(){try{tick()}catch(e){console.error(e)}setTimeout(loop,1000-(now()%1000)+10)}
@@ -746,9 +839,15 @@ function download(name,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-function exportData(){
+async function exportData(){
   state.meta.lastBackup=now();save();
-  download('routine-backup-'+keyOf(D())+'.json',JSON.stringify(state,null,2),'application/json');
+  const name='routine-backup-'+keyOf(D())+'.json',text=JSON.stringify(state,null,2);
+  if(isNative){
+    try{
+      const w=await nat('Filesystem','writeFile',{path:name,data:text,directory:'CACHE',encoding:'utf8'});
+      await nat('Share','share',{title:'Routine backup',text:'Daily Routine backup file',url:w.uri,dialogTitle:'Save or send your backup'});
+    }catch(e){if(!/cancel/i.test(String(e&&e.message||e)))alert('Could not share the backup: '+(e&&e.message||e))}
+  }else download(name,text,'application/json');
   checkBackup();
 }
 $('bannerBtn').onclick=exportData;$('exp').onclick=exportData;
@@ -758,7 +857,7 @@ $('file').onchange=e=>{
   const r=new FileReader();r.onload=()=>{
     try{
       const s=JSON.parse(r.result);if(!s.items||!s.days)throw 0;
-      if(confirm('Replace current data with this backup?')){state=normalize(s);save();dlg.close();cur=todayKey;view=parse(cur);view.setDate(1);renderDay()}
+      if(confirm('Replace current data with this backup?')){state=normalize(s);save();nativeSyncSoon();dlg.close();cur=todayKey;view=parse(cur);view.setDate(1);renderDay()}
     }catch(err){alert('Invalid backup file.')}
   };r.readAsText(f);e.target.value='';
 };
@@ -826,7 +925,7 @@ $('saveItems').onclick=()=>{
   if(!items.length){alert('Add at least one item.');return}
   state.items=items.slice(0,MAX);
   if(state.running&&!state.items.some(i=>i.id===state.running.id))state.running=null;
-  save();renderDay();dlg.close();
+  save();nativeSyncSoon();renderDay();dlg.close();
 };
 
 /* ---------- calendar link ---------- */
@@ -863,12 +962,13 @@ $('ics').onclick=()=>{
 };
 
 /* ---------- alerts, install & offline ---------- */
-$('alertMode').onchange=e=>{state.meta.alert=e.target.value;save()};
+$('alertMode').onchange=e=>{state.meta.alert=e.target.value;save();nativeSyncSoon()};
 $('alertTest').onclick=()=>{
-  const m=alertMode();chime();
+  const m=alertMode();if(isNative)nativeTest();else chime();
   dmsg(m==='mute'?'Muted: no sound or vibration.':m==='vibrate'?'Vibration only. Phones without a vibrator stay silent.':'Playing sound and vibration…');
 };
 $('notifBtn').onclick=()=>{
+  if(isNative){nat('LocalNotifications','requestPermissions').then(paintNotif).catch(()=>{});return}
   if(!('Notification' in window))return;
   Notification.requestPermission().then(()=>{paintNotif();if(Notification.permission==='granted')notify('Notifications are on','You will get alerts here.','test')}).catch(()=>{});
 };
@@ -882,13 +982,20 @@ let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('btnInstall').hidden=false});
 addEventListener('appinstalled',()=>{$('btnInstall').hidden=true});
 $('btnInstall').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('btnInstall').hidden=true};
-if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!isNative&&'serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- start ---------- */
 renderDay();
 paintSync();
 syncTime();
 loop();
+if(isNative){
+  $('phoneBox').hidden=true;$('calBox').hidden=true;$('btnInstall').hidden=true;
+  setText($('alertNote'),'Alarms ring at the set time even when the app is closed. If your phone blocks them, allow Autostart and background activity for this app in the phone settings.');
+  $('exactBtn').onclick=()=>{nat('LocalNotifications','changeExactNotificationSetting').then(()=>setTimeout(paintExact,1500)).catch(()=>{})};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){nativeSyncSoon();paintExact()}});
+  nativeInit();
+}
 </script>
 </body>
 </html>
