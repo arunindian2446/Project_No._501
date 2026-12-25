@@ -70,9 +70,65 @@ jobs:
           mp = 'android/app/src/main/AndroidManifest.xml'
           m = open(mp).read()
           add = ''.join(f'    <uses-permission android:name="android.permission.{x}" />\n' for x in ('VIBRATE', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM'))
+          add += '    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />\n'
           open(mp, 'w').write(m.replace('</manifest>', add + '</manifest>'))
           PY
           npx cap sync android
+
+      - name: Add the "Set phone alarm" bridge to the Clock app
+        run: |
+          dir=android/app/src/main/java/com/dailyroutine/app
+          cat > $dir/ClockPlugin.java <<'JAVA'
+          package com.dailyroutine.app;
+
+          import android.content.Intent;
+          import android.provider.AlarmClock;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.ArrayList;
+          import java.util.Arrays;
+
+          @CapacitorPlugin(name = "Clock")
+          public class ClockPlugin extends Plugin {
+              @PluginMethod
+              public void setAlarm(PluginCall call) {
+                  Integer hour = call.getInt("hour");
+                  Integer minute = call.getInt("minute");
+                  if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+                      call.reject("Invalid time");
+                      return;
+                  }
+                  Intent i = new Intent(AlarmClock.ACTION_SET_ALARM);
+                  i.putExtra(AlarmClock.EXTRA_HOUR, hour.intValue());
+                  i.putExtra(AlarmClock.EXTRA_MINUTES, minute.intValue());
+                  i.putExtra(AlarmClock.EXTRA_MESSAGE, call.getString("message", "Daily Routine"));
+                  i.putExtra(AlarmClock.EXTRA_DAYS, new ArrayList<Integer>(Arrays.asList(1, 2, 3, 4, 5, 6, 7)));
+                  i.putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+                  try {
+                      getActivity().startActivity(i);
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject("No Clock app could be opened");
+                  }
+              }
+          }
+          JAVA
+          cat > $dir/MainActivity.java <<'JAVA'
+          package com.dailyroutine.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ClockPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
 
       - name: Use the same signing key every time
         run: |
