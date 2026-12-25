@@ -254,6 +254,12 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
 .exam{grid-column:1/-1;border-radius:14px;padding:11px 14px;background:var(--accent);color:var(--on-accent,var(--card));text-align:center;font-weight:600}
 .restbar{padding:10px 16px;border-bottom:1px solid var(--line);text-align:center}
 .cell.rest{border:1.5px dashed var(--accent)}
+.exrow input[type=date]{min-height:40px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.exrow .ename{flex:1 1 140px}
+.appfoot{grid-column:1/-1;text-align:center;padding:18px 12px 8px;margin-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.7}
+.appfoot strong{display:block;color:var(--accent);font-size:14px}
+.acin{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}
+#btnAcct.on{border-color:var(--yes);box-shadow:inset 0 -3px 0 var(--yes)}
 </style>
 </head>
 <body>
@@ -263,7 +269,7 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
       <div class="logo">✓</div>
       <div><h1 class="serif">Daily Routine</h1><div class="sub" id="sub"></div></div>
     </div>
-    <div class="hdr-btns"><button class="btn" id="btnReview" aria-label="7 day review">📊<span class="lbl"> Review</span></button><button class="btn" id="btnTheme" aria-label="Themes">🎨<span class="lbl"> Theme</span></button><button class="btn" id="btnInstall" hidden>⬇ Install app</button><button class="btn" id="btnSettings" aria-label="Settings">⚙<span class="lbl"> Settings</span></button></div>
+    <div class="hdr-btns"><button class="btn" id="btnAcct" aria-label="Account and sync">👤<span class="lbl"> Account</span></button><button class="btn" id="btnReview" aria-label="7 day review">📊<span class="lbl"> Review</span></button><button class="btn" id="btnTheme" aria-label="Themes">🎨<span class="lbl"> Theme</span></button><button class="btn" id="btnInstall" hidden>⬇ Install app</button><button class="btn" id="btnSettings" aria-label="Settings">⚙<span class="lbl"> Settings</span></button></div>
   </header>
 
   <div class="banner" id="banner"><span>📦 It has been a week since your last backup. Export a copy to keep your records safe.</span><button class="btn sm" id="bannerBtn">Back up now</button></div>
@@ -330,6 +336,7 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
     </section>
     <div class="note">Streak counts days with 70%+ items done. Tap a date to view it. Past and future days are read-only for timer and time-window items.</div>
   </div>
+  <footer class="appfoot"><strong>Developed by Arun</strong><span>© <span id="cyear">2026</span> Arun. All rights reserved.</span></footer>
 </div>
 
 <div class="pill" id="pill"><button class="pname" id="pname"></button><span class="pt" id="pt"></span><button class="btn" id="ppause">Pause</button></div>
@@ -341,6 +348,25 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
     <button class="btn primary big" id="aYes">Mark Yes</button>
     <button class="btn big" id="aStop">Stop alarm</button></div>
 </div>
+
+<dialog id="acct">
+  <h2 class="serif">Account &amp; sync</h2>
+  <div id="acOut">
+    <p class="small">Sign in to keep your records in the cloud and use them on your phone and laptop. The app still works without internet.</p>
+    <form id="acForm">
+      <input class="acin" type="email" id="acEmail" autocomplete="username" placeholder="Email" aria-label="Email">
+      <input class="acin" type="password" id="acPass" autocomplete="current-password" placeholder="Password (6 or more characters)" aria-label="Password">
+      <div class="row"><button class="btn primary" type="submit">Sign in</button><button class="btn" type="button" id="acNew">Create account</button><button class="btn sm" type="button" id="acForgot">Forgot password</button></div>
+    </form>
+    <div class="row"><button class="btn sm" type="button" id="acSkip">Use without account</button></div>
+  </div>
+  <div id="acIn" hidden>
+    <p id="acWho"></p>
+    <div class="row"><button class="btn primary" type="button" id="acSync">Sync now</button><button class="btn" type="button" id="acOutBtn">Sign out</button><button class="btn" type="button" id="acClose" style="margin-left:auto">Close</button></div>
+  </div>
+  <p class="small" id="acStatus"></p>
+  <p class="small" id="acMsg" role="status"></p>
+</dialog>
 
 <dialog id="review">
   <h2 class="serif">7-day review</h2>
@@ -368,9 +394,10 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
     <button class="btn primary" id="saveItems" style="margin-left:auto">Save items</button>
   </div>
 
-  <h3>Exam countdown</h3>
-  <div class="row"><input class="ename" id="exName" maxlength="40" placeholder="Exam name" aria-label="Exam name"><input type="date" id="exDate" aria-label="Exam date" style="min-height:40px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></div>
-  <div class="small">Saves as soon as you change it. Clear the date to hide the countdown.</div>
+  <h3>Exam countdown (up to 5 exams)</h3>
+  <div id="exList"></div>
+  <div class="row"><button type="button" class="btn sm" id="exAdd">＋ Add exam</button></div>
+  <div class="small">Saves as you type. An exam is hidden after its date.</div>
 
   <h3>Alerts</h3>
   <div class="small">Applies to the time-window alarms and the timer-finished ping.</div>
@@ -385,7 +412,7 @@ input[type=color]{width:52px;height:40px;border:1px solid var(--line);border-rad
 
   <div id="phoneBox">
   <h3>Phone alarms (most reliable)</h3>
-  <div class="small">Opens your phone's Clock app with the time filled in. Switch on daily repeat there. If nothing opens, set it in the Clock app by hand.</div>
+  <div class="small">Opens your phone's Clock app with the time filled in. Check that daily repeat is on, then save it. If nothing opens, set it in the Clock app by hand.</div>
   <div id="phoneAlarms"></div>
   </div>
 
@@ -440,7 +467,27 @@ function defaults(){
 }
 
 /* ---------- storage ---------- */
+const SAFE_ID=/^[A-Za-z0-9_-]{1,40}$/;
+const HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
+function sanitize(s){
+  s.days=s.days&&typeof s.days==='object'?s.days:{};
+  const seen=new Set();
+  s.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&typeof i==='object');
+  s.items.forEach(i=>{
+    i.name=String(i.name==null?'':i.name).slice(0,60);
+    if(typeof i.id!=='string'||!SAFE_ID.test(i.id)||seen.has(i.id)){
+      const old=i.id;i.id=uid();
+      if(!seen.has(old))for(const k in s.days){const d=s.days[k];if(d&&Object.prototype.hasOwnProperty.call(d,old)){d[i.id]=d[old];delete d[old]}}
+    }
+    seen.add(i.id);
+    const r=i.rule;
+    if(r&&r.kind==='window'&&!(HHMM.test(r.from)&&HHMM.test(r.to)))i.rule={kind:'manual'};
+    else if(r&&r.kind==='timer')r.min=Math.min(720,Math.max(1,Math.round(+r.min)||15));
+    else if(r&&!['window','timer','manual'].includes(r.kind))i.rule={kind:'manual'};
+  });
+}
 function normalize(s){
+  sanitize(s);
   s.meta=s.meta||{};s.running=s.running||null;s.timers=undefined;
   if(!s.items.some(i=>i.rule)){ // older version of this page: adopt new defaults, keep records
     const old=s.items;
@@ -456,7 +503,8 @@ function load(){
   return{items:defaults(),days:{},meta:{created:Date.now()},running:null};
 }
 let state=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+let cloudReady=false;
+function save(){if(cloudReady)cloudOnSave();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 let saveT=null;
 function saveSoon(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;save()},500)}
 function flush(){if(saveT){clearTimeout(saveT);saveT=null;save()}}
@@ -733,7 +781,9 @@ function renderPhoneAlarms(){
     const row=document.createElement('div');row.className='prow';
     const t=document.createElement('span');t.textContent=it.name+' · '+t12(it.rule.from);
     const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='Set phone alarm';
-    b.onclick=()=>{if(!isAndroid){dmsg('Open this page on your Android phone to use this.');return}location.href=alarmIntent(h,m,it.name)};
+    b.onclick=()=>{
+      if(isNative){nat('Clock','setAlarm',{hour:h,minute:m,message:it.name}).catch(()=>dmsg('Could not open the Clock app. Set this alarm there by hand.'));return}
+      if(!isAndroid){dmsg('Open this page on your Android phone to use this.');return}location.href=alarmIntent(h,m,it.name)};
     row.appendChild(t);row.appendChild(b);box.appendChild(row);
   });
 }
@@ -819,14 +869,37 @@ $('restBtn').onclick=()=>{
   if(m[cur])delete m[cur];else m[cur]=1;
   save();refreshAll();
 };
-function paintExam(){
-  const e=state.meta.exam,box=$('exam');
-  box.hidden=!(e&&e.date&&e.date>=todayKey);if(box.hidden)return;
-  const n=Math.round((parse(e.date)-parse(todayKey))/864e5),name=e.name||'Exam';
-  setText(box,n?'📅 '+n+' day'+(n>1?'s':'')+' left for '+name:'🍀 '+name+' is today. All the best!');
+const MAX_EXAMS=5;
+function exams(){
+  if(!Array.isArray(state.meta.exams)){ // older single-exam setting
+    const e=state.meta.exam;state.meta.exams=e&&(e.name||e.date)?[{name:e.name||'',date:e.date||''}]:[];delete state.meta.exam;
+  }
+  return state.meta.exams;
 }
-const saveExam=()=>{state.meta.exam={name:$('exName').value.trim(),date:$('exDate').value};save();paintExam()};
-$('exName').oninput=saveExam;$('exDate').onchange=saveExam;
+function paintExam(){
+  const box=$('exam');
+  const up=exams().filter(e=>e&&e.date&&e.date>=todayKey).sort((a,b)=>a.date<b.date?-1:1);
+  box.hidden=!up.length;box.textContent='';
+  up.forEach(e=>{
+    const n=Math.round((parse(e.date)-parse(todayKey))/864e5),name=e.name||'Exam',d=document.createElement('div');
+    d.textContent=n?'⏳ '+n+' day'+(n>1?'s':'')+' left for '+name:'🍀 '+name+' is today. All the best!';
+    box.appendChild(d);
+  });
+}
+function renderExams(){
+  const box=$('exList');box.innerHTML='';
+  exams().forEach((e,i)=>{
+    const row=document.createElement('div');row.className='row exrow';
+    row.innerHTML='<input class="ename" maxlength="40" placeholder="Exam name" aria-label="Exam name"><input type="date" aria-label="Exam date"><button type="button" class="btn sm" aria-label="Remove exam">✕</button>';
+    const [n,d]=row.querySelectorAll('input');n.value=e.name||'';d.value=e.date||'';
+    n.oninput=()=>{e.name=n.value.trim();save();paintExam()};
+    d.onchange=()=>{e.date=d.value;save();paintExam()};
+    row.querySelector('button').onclick=()=>{exams().splice(i,1);save();renderExams();paintExam()};
+    box.appendChild(row);
+  });
+  $('exAdd').disabled=exams().length>=MAX_EXAMS;
+}
+$('exAdd').onclick=()=>{if(exams().length<MAX_EXAMS){exams().push({name:'',date:''});save();renderExams()}};
 const canAdd=()=>cur===todayKey||cur===addDays(todayKey,-1);
 function addExtra(it,m){
   if(!canAdd())return;
@@ -1085,7 +1158,7 @@ let work=[];
 function openSettings(){
   work=state.items.map(i=>JSON.parse(JSON.stringify(i)));
   renderEditor();
-  const ex=state.meta.exam||{};$('exName').value=ex.name||'';$('exDate').value=ex.date||'';
+  renderExams();
   $('alertMode').value=alertMode();paintNotif();renderPhoneAlarms();$('alertMsg').textContent='';
   $('tzNote').textContent='Clock time comes from an online time server; the timezone comes from your device ('+(Intl.DateTimeFormat().resolvedOptions().timeZone||'unknown')+'). Make sure your phone timezone is correct.';
   dlg.showModal();
@@ -1287,18 +1360,246 @@ function renderReview(){
 $('btnReview').onclick=()=>{renderReview();$('review').showModal()};
 $('rvClose').onclick=()=>$('review').close();
 
+/* ---------- account + cloud sync (Firebase REST, no extra libraries) ---------- */
+const CLOUD=true;
+const FB={key:'AIzaSyAteIHAysFg0Msz3p0HjwXs66EsisOFJ60',project:'daily-routine-ef32f'};
+const AUTHKEY='routine-auth-v1',BASEKEY='routine-base-v1';
+const readKey=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const writeKey=(k,v)=>{try{v?localStorage.setItem(k,JSON.stringify(v)):localStorage.removeItem(k)}catch(e){}};
+let auth=CLOUD?readKey(AUTHKEY):null;
+
+/* --- merge rules --- */
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,i)=>(o[i]=x[i],o),{}):x);
+const same=(a,b)=>canon(a)===canon(b);
+const spentT=r=>r&&r.t?Math.max(0,r.t.dur-r.t.rem):0;
+function mergeRec(l,r,b){
+  if(same(l,r))return l;
+  if(l===undefined)return r;
+  if(r===undefined)return l; // a missing cloud copy never deletes a record
+  if(same(l,b))return r;     // only the other side changed
+  if(same(r,b))return l;     // only this side changed
+  const o=Object.assign({},r,l);
+  const s=l.s==='done'||r.s==='done'?'done':l.s||r.s;       // rule 1: Yes wins
+  if(s)o.s=s;else delete o.s;
+  const ats=[l,r].filter(x=>x.s===s&&x.at).map(x=>x.at);    // rule 3: later completion
+  if(ats.length)o.at=Math.max(...ats);else delete o.at;
+  const t=spentT(l)>=spentT(r)?l.t||r.t:r.t||l.t;           // rule 2: more time wins
+  if(t)o.t=t;
+  const total=Math.max(spentT(l)+(+l.x||0)*60000,spentT(r)+(+r.x||0)*60000);
+  const x=Math.round((total-spentT(o))/60000);
+  if(x>0)o.x=x;else delete o.x;
+  const a=l.r||'',c=r.r||'',rem=a.includes(c)?a:c.includes(a)?c:a+' | '+c;
+  if(rem)o.r=rem;else delete o.r;
+  if(s==='done')delete o.why;
+  return o;
+}
+const cfgOf=()=>({items:state.items,exams:exams(),rest:state.meta.rest||{}});
+let cfgSeen=canon(cfgOf());
+function remapIds(items){ // same item name on two devices = same item
+  const ids=new Set(items.map(i=>i.id));
+  state.items.forEach(mine=>{
+    if(ids.has(mine.id))return;
+    const twin=items.find(i=>i.name.trim().toLowerCase()===mine.name.trim().toLowerCase()&&!state.items.some(x=>x.id===i.id));
+    if(!twin)return;
+    const old=mine.id;
+    for(const k in state.days){const d=state.days[k];if(d[old]){d[twin.id]=mergeRec(d[twin.id],d[old]);delete d[old]}}
+    if(state.running&&state.running.id===old)state.running.id=twin.id;
+    mine.id=twin.id;
+  });
+}
+function mergeCfg(remote,base){
+  const local=cfgOf();
+  if(!remote)return local;
+  const clean={items:remote.items,days:{}};sanitize(clean);
+  remote={items:clean.items,exams:(remote.exams||[]).slice(0,MAX_EXAMS),rest:remote.rest||{},at:remote.at||0};
+  const rcfg={items:remote.items,exams:remote.exams,rest:remote.rest};
+  if(same(local,rcfg))return local;
+  const hasRecords=Object.keys(state.days).length>0;
+  if(!base){ // first sync of this device
+    remapIds(remote.items);
+    const extra=hasRecords?state.items.filter(m=>!remote.items.some(i=>i.id===m.id)):[];
+    const ex=remote.exams.slice();
+    if(hasRecords)exams().forEach(e=>{if(!ex.some(x=>x.name===e.name&&x.date===e.date))ex.push(e)});
+    return{items:remote.items.concat(extra).slice(0,MAX),exams:ex.slice(0,MAX_EXAMS),rest:Object.assign({},local.rest,remote.rest)};
+  }
+  if(same(local,base)){remapIds(remote.items);return rcfg}
+  if(same(rcfg,base))return local;
+  const win=(state.meta.cfgAt||0)>=remote.at?local:rcfg; // latest edit wins
+  if(win===rcfg)remapIds(remote.items);
+  return{items:win.items,exams:win.exams,rest:Object.assign({},local.rest,rcfg.rest)};
+}
+
+/* --- network --- */
+async function api(url,opts){
+  const res=await fetch(url,Object.assign({cache:'no-store'},opts));
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){const e=new Error((j.error&&(j.error.message||j.error.status))||'HTTP '+res.status);e.status=res.status;e.code=j.error&&j.error.status;throw e}
+  return j;
+}
+const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const idUrl=a=>'https://identitytoolkit.googleapis.com/v1/accounts:'+a+'?key='+FB.key;
+async function token(){
+  if(auth.exp>Date.now()+60000)return auth.idToken;
+  let j;
+  try{j=await api('https://securetoken.googleapis.com/v1/token?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(auth.refresh)})}
+  catch(e){if(e.status===400){signOut();throw new Error('Please sign in again')}throw e}
+  auth.idToken=j.id_token;auth.refresh=j.refresh_token;auth.exp=Date.now()+(+j.expires_in)*1000;writeKey(AUTHKEY,auth);
+  return auth.idToken;
+}
+const root=()=>'https://firestore.googleapis.com/v1/projects/'+FB.project+'/databases/(default)/documents/users/'+auth.uid;
+const unpack=d=>({data:JSON.parse(d.fields.json.stringValue),time:d.updateTime});
+async function pull(head){
+  const out={months:{},cfg:null};
+  try{out.cfg=unpack(await api(root()+'/app/config',{headers:head}))}catch(e){if(e.status!==404||/database/i.test(e.message))throw e}
+  let page='';
+  do{
+    const j=await api(root()+'/months?pageSize=300'+(page?'&pageToken='+encodeURIComponent(page):''),{headers:head});
+    (j.documents||[]).forEach(d=>{out.months[d.name.split('/').pop()]=unpack(d)});
+    page=j.nextPageToken||'';
+  }while(page);
+  return out;
+}
+function put(head,path,data,old){ // fails if another device wrote in between, then we retry
+  const cond=old?'currentDocument.updateTime='+encodeURIComponent(old.time):'currentDocument.exists=false';
+  return api(root()+path+'?'+cond,{method:'PATCH',headers:Object.assign({'Content-Type':'application/json'},head),body:JSON.stringify({fields:{json:{stringValue:JSON.stringify(data)}}})});
+}
+
+/* --- sync --- */
+let csBusy=false,csAgain=false,csT=null,csApplying=false,csMsg='';
+function cloudStatus(t){
+  if(t!==undefined)csMsg=t;
+  const b=$('btnAcct');b.classList.toggle('on',!!auth);
+  setText($('acStatus'),csMsg||(auth&&auth.last?'Last synced '+new Date(auth.last).toLocaleString():'Not synced yet'));
+}
+function cloudSoon(ms){if(!auth)return;clearTimeout(csT);csT=setTimeout(cloudSync,ms||8000)}
+async function cloudSync(tries){
+  tries=typeof tries==='number'?tries:0;
+  if(!auth)return;
+  if(csBusy){csAgain=true;return}
+  if(navigator.onLine===false){cloudStatus('Offline. Changes are saved on this device and will sync later.');return}
+  csBusy=true;cloudStatus('Syncing…');
+  const uidNow=auth.uid;let retry=false;
+  try{
+    const head={Authorization:'Bearer '+await token()};
+    const remote=await pull(head);
+    if(!auth||auth.uid!==uidNow)return;
+    // --- merge (no waiting from here until applied, so nothing typed meanwhile is lost)
+    let base=readKey(BASEKEY);if(base&&base.uid!==uidNow)base=null;
+    const before=canon([cfgOf(),state.days]);
+    const cfg=mergeCfg(remote.cfg&&remote.cfg.data,base&&base.cfg);
+    state.items=cfg.items;state.meta.exams=cfg.exams;state.meta.rest=cfg.rest;
+    const rdays={};for(const m in remote.months)Object.assign(rdays,remote.months[m].data);
+    const run=state.running,days={},upload={},nextBase={};
+    new Set(Object.keys(state.days).concat(Object.keys(rdays))).forEach(k=>{
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;
+      const L=state.days[k]||{},R=rdays[k]||{},B=(base&&base.days[k])||{};
+      days[k]={};upload[k]={};nextBase[k]={};
+      new Set(Object.keys(L).concat(Object.keys(R))).forEach(id=>{
+        if(!SAFE_ID.test(id))return;
+        if(run&&run.day===k&&run.id===id){ // a running timer stays on this device until it stops
+          days[k][id]=L[id];
+          if(R[id]!==undefined)upload[k][id]=R[id];
+          if(B[id]!==undefined)nextBase[k][id]=B[id];
+          return;
+        }
+        const v=mergeRec(L[id],R[id],B[id]);
+        days[k][id]=v;upload[k][id]=v;nextBase[k][id]=v;
+      });
+    });
+    state.days=days;
+    const changed=canon([cfgOf(),state.days])!==before;
+    csApplying=true;save();csApplying=false;cfgSeen=canon(cfgOf());
+    const sentCfg=JSON.parse(cfgSeen),snapshot=JSON.parse(JSON.stringify({up:upload,base:nextBase}));
+    if(changed)showMerged();
+    // --- upload only what differs
+    const months={};for(const k in snapshot.up)(months[k.slice(0,7)]||(months[k.slice(0,7)]={}))[k]=snapshot.up[k];
+    for(const m in months){const old=remote.months[m];if(!old||!same(old.data,months[m]))await put(head,'/months/'+m,months[m],old)}
+    const rc=remote.cfg&&remote.cfg.data;
+    if(!rc||!same({items:rc.items,exams:rc.exams,rest:rc.rest},sentCfg))await put(head,'/app/config',Object.assign({at:state.meta.cfgAt||Date.now()},sentCfg),remote.cfg);
+    if(!auth||auth.uid!==uidNow)return;
+    writeKey(BASEKEY,{uid:uidNow,days:snapshot.base,cfg:sentCfg});
+    auth.last=Date.now();writeKey(AUTHKEY,auth);
+    state.meta.lastBackup=now();csApplying=true;save();csApplying=false;
+    $('banner').classList.remove('show');
+    cloudStatus('');
+  }catch(e){
+    if(e.code==='FAILED_PRECONDITION'||e.code==='ABORTED'||e.code==='ALREADY_EXISTS'){retry=tries<3}
+    cloudStatus(e.status===403?'Sync blocked: check the Firestore rules.':/database/i.test(e.message)?'Sync failed: create the Firestore database first.':'Could not sync. Your changes are safe on this device.');
+  }finally{
+    csBusy=false;csApplying=false;
+    if(retry)setTimeout(()=>cloudSync(tries+1),1000);
+    else if(csAgain){csAgain=false;cloudSoon(2000)}
+  }
+}
+let mergedWaiting=false;
+function showMerged(){ // redraw, but never while you are typing
+  const a=document.activeElement;
+  if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&a.type!=='radio'&&!a.closest('dialog')){mergedWaiting=true;a.addEventListener('blur',()=>{if(mergedWaiting)showMerged()},{once:true});return}
+  mergedWaiting=false;renderDay();nativeSyncSoon();
+}
+function cloudOnSave(){
+  if(csApplying)return;
+  const c=canon(cfgOf());
+  if(c!==cfgSeen){cfgSeen=c;state.meta.cfgAt=Date.now()}
+  cloudSoon();
+}
+
+/* --- sign in screen --- */
+const AUTH_ERR={EMAIL_EXISTS:'This email already has an account. Tap Sign in.',INVALID_LOGIN_CREDENTIALS:'Wrong email or password.',INVALID_PASSWORD:'Wrong email or password.',EMAIL_NOT_FOUND:'Wrong email or password.',INVALID_EMAIL:'That email address is not valid.',WEAK_PASSWORD:'Use a password of at least 6 characters.',TOO_MANY_ATTEMPTS_TRY_LATER:'Too many tries. Wait a while and try again.',OPERATION_NOT_ALLOWED:'Turn on Email/Password sign-in in Firebase.'};
+const acErr=e=>{const k=String(e.message).split(' ')[0];setText($('acMsg'),AUTH_ERR[k]||'Could not connect. Check your internet and try again.')};
+function paintAcct(){
+  $('acOut').hidden=!!auth;$('acIn').hidden=!auth;
+  if(auth)setText($('acWho'),'Signed in as '+auth.email);
+  setText($('acMsg'),'');cloudStatus();
+}
+async function signIn(create){
+  const email=$('acEmail').value.trim(),password=$('acPass').value;
+  if(!email||!password){setText($('acMsg'),'Enter your email and password.');return}
+  setText($('acMsg'),'Please wait…');
+  try{
+    const j=await post(idUrl(create?'signUp':'signInWithPassword'),{email,password,returnSecureToken:true});
+    if(state.meta.owner&&state.meta.owner!==j.localId&&Object.keys(state.days).length&&!confirm('This device holds records from another account. Add them to '+j.email+' too?')){setText($('acMsg'),'Not signed in.');return}
+    auth={uid:j.localId,email:j.email,idToken:j.idToken,refresh:j.refreshToken,exp:Date.now()+(+j.expiresIn)*1000};
+    writeKey(AUTHKEY,auth);state.meta.owner=auth.uid;csApplying=true;save();csApplying=false;
+    $('acPass').value='';paintAcct();cloudSync();
+  }catch(e){acErr(e)}
+}
+function signOut(){auth=null;writeKey(AUTHKEY,null);writeKey(BASEKEY,null);csMsg='';paintAcct()}
+if(CLOUD){
+  $('btnAcct').onclick=()=>{paintAcct();$('acct').showModal()};
+  $('acForm').onsubmit=e=>{e.preventDefault();signIn(false)};
+  $('acNew').onclick=()=>signIn(true);
+  $('acForgot').onclick=async()=>{
+    const email=$('acEmail').value.trim();if(!email){setText($('acMsg'),'Type your email first.');return}
+    try{await post(idUrl('sendOobCode'),{requestType:'PASSWORD_RESET',email});setText($('acMsg'),'If this email has an account, a reset link is on its way. Check spam too.')}catch(e){acErr(e)}
+  };
+  $('acSync').onclick=()=>cloudSync();
+  $('acOutBtn').onclick=()=>{if(confirm('Sign out? Your records stay on this device.'))signOut()};
+  $('acClose').onclick=$('acSkip').onclick=()=>$('acct').close();
+  addEventListener('online',()=>cloudSoon(500));
+  document.addEventListener('visibilitychange',()=>{cloudSoon(document.hidden?200:1000)});
+  setInterval(()=>{if(!document.hidden)cloudSync()},5*60*1000);
+}else $('btnAcct').hidden=true;
+
 /* ---------- start ---------- */
+{const y=new Date().getFullYear();if(y>2026)$('cyear').textContent='2026–'+y;}
 applyTheme();
 renderDay();
 paintSync();
 syncTime();
 loop();
 if(isNative){
-  $('phoneBox').hidden=true;$('calBox').hidden=true;$('btnInstall').hidden=true;
+  $('calBox').hidden=true;$('btnInstall').hidden=true;
   setText($('alertNote'),'Alarms ring at the set time even when the app is closed or the phone is asleep. Open the app at least once every few weeks. If your phone blocks them, allow Autostart and background activity for this app in the phone settings.');
   $('exactBtn').onclick=()=>{nat('LocalNotifications','changeExactNotificationSetting').then(()=>setTimeout(paintExact,1500)).catch(()=>{})};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){nativeSyncSoon();paintExact()}});
   nativeInit();
+}
+cloudReady=CLOUD;
+if(CLOUD){
+  cloudStatus();
+  if(auth)cloudSoon(1500);
+  else if(!state.meta.askedAuth){state.meta.askedAuth=1;save();paintAcct();$('acct').showModal()}
 }
 </script>
 </body>
