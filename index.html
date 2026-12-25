@@ -1433,7 +1433,13 @@ function mergeCfg(remote,base){
 async function api(url,opts){
   const res=await fetch(url,Object.assign({cache:'no-store'},opts));
   const j=await res.json().catch(()=>({}));
-  if(!res.ok){const e=new Error((j.error&&(j.error.message||j.error.status))||'HTTP '+res.status);e.status=res.status;e.code=j.error&&j.error.status;throw e}
+  if(!res.ok){const e=new Error((j.error&&(j.error.message||j.error.status))||'HTTP '+res.status);e.status=res.status;
+              // e.code=j.error&&j.error.status;throw e
+              e.code=j.error && j.error.status;
+              e.details=JSON.stringify(j.error || j);
+              console.error("FULL FIREBASE ERROR:", j);
+              throw e;
+             }
   return j;
 }
 const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
