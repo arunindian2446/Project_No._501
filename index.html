@@ -1456,7 +1456,9 @@ const root=()=>'https://firestore.googleapis.com/v1/projects/'+FB.project+'/data
 const unpack=d=>({data:JSON.parse(d.fields.json.stringValue),time:d.updateTime});
 async function pull(head){
   const out={months:{},cfg:null};
-  try{out.cfg=unpack(await api(root()+'/app/config',{headers:head}))}catch(e){if(e.status!==404||/database/i.test(e.message))throw e}
+  try{out.cfg=unpack(await api(root()+'/app/config',{headers:head}))}catch(e){
+    // if(e.status!==404||/database/i.test(e.message))throw e}
+    if(e.status!==404)throw e; }
   let page='';
   do{
     const j=await api(root()+'/months?pageSize=300'+(page?'&pageToken='+encodeURIComponent(page):''),{headers:head});
