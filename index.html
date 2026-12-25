@@ -1523,8 +1523,22 @@ async function cloudSync(tries){
     $('banner').classList.remove('show');
     cloudStatus('');
   }catch(e){
-    if(e.code==='FAILED_PRECONDITION'||e.code==='ABORTED'||e.code==='ALREADY_EXISTS'){retry=tries<3}
-    cloudStatus(e.status===403?'Sync blocked: check the Firestore rules.':/database/i.test(e.message)?'Sync failed: create the Firestore database first.':'Could not sync. Your changes are safe on this device.');
+    // if(e.code==='FAILED_PRECONDITION'||e.code==='ABORTED'||e.code==='ALREADY_EXISTS'){retry=tries<3}
+  // cloudStatus(e.status===403?'Sync blocked: check the Firestore rules.':/database/i.test(e.message)?'Sync failed: create the Firestore database first.':'Could not sync. Your changes are safe on this device.');
+  
+  console.error("FIRESTORE SYNC ERROR: " , {
+    status: e.status,
+    code: e.code ,
+    message: e.message
+  });
+    cloudStatus(
+      'Synch error: HTTP '+
+      (e.status || 'Unknown') +
+      ' | '+
+      (e.code || '') +
+      ' | ' +
+      (e.message || 'Unknown error')
+      );
   }finally{
     csBusy=false;csApplying=false;
     if(retry)setTimeout(()=>cloudSync(tries+1),1000);
